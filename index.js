@@ -1,6 +1,7 @@
 import dotenv from "dotenv";
 import TelegramBot from "node-telegram-bot-api";
 import axios from "axios";
+import express from "express";
 
 dotenv.config();
 
@@ -10,12 +11,11 @@ const HUGGINGFACE_API_URL =
   "https://api-inference.huggingface.co/models/facebook/bart-large-cnn";
 
 if (!TELEGRAM_TOKEN || !HUGGINGFACE_TOKEN) {
-  
+  console.error("Missing TELEGRAM_TOKEN or HUGGINGFACE_TOKEN");
   process.exit(1);
 }
 
 const bot = new TelegramBot(TELEGRAM_TOKEN, { polling: true });
-
 
 // Summarize text via Hugging Face with 20s timeout
 const summarizeText = async (text) => {
@@ -55,25 +55,15 @@ const formatBullets = (summary) => {
 bot.on("message", async (msg) => {
   const chatId = msg.chat.id;
   const text = msg.text?.trim();
+  if (!text) return;
 
-  if (!text) return; // no text, ignore
-
-
-  // Only respond in groups/supergroups
-  if (msg.chat.type !== "group" && msg.chat.type !== "supergroup") {
-    return;
-  }
-
-  // Ignore short messages
-  if (text.length < 30) {
-    return;
-  }
+  if (msg.chat.type !== "group" && msg.chat.type !== "supergroup") return;
+  if (text.length < 30) return;
 
   try {
     bot.sendChatAction(chatId, "typing");
 
     const rawSummary = await summarizeText(text);
-
     const summary = formatBullets(rawSummary);
 
     const replyMessage = `
@@ -93,4 +83,16 @@ ${summary}
       "⚠️ Sorry, I couldn't summarize that message right now."
     );
   }
+});
+
+// ===== Minimal Express server for Render =====
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+app.get("/", (req, res) => {
+  res.send("Telegram Bot is running 🚀");
+});
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
 });
